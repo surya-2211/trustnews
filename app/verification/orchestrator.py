@@ -79,6 +79,7 @@ class ClaimVerificationOrchestrator:
                 ExtractedClaim(
                     claim_id=result.claim_id,
                     claim_text=result.claim_text,
+                    article_quote=result.article_quote,
                 )
                 for result in verification_results
             ],
@@ -109,6 +110,12 @@ class ClaimVerificationOrchestrator:
             raise ValueError("Every claim must contain non-empty claim_text.")
 
         claim_id = str(claim.get("claim_id") or default_claim_id)
+        raw_article_quote = claim.get("article_quote")
+        article_quote = (
+            " ".join(raw_article_quote.split())
+            if isinstance(raw_article_quote, str) and raw_article_quote.strip()
+            else None
+        )
 
         inquiry = self.inquiry_agent(claim_text)
         verification_question = inquiry["verification_question"]
@@ -403,6 +410,7 @@ class ClaimVerificationOrchestrator:
         return self._build_result(
             claim_id,
             claim_text,
+            article_quote,
             decision,
             extracted,
             retrieval_attempts,
@@ -564,6 +572,7 @@ class ClaimVerificationOrchestrator:
     def _build_result(
         claim_id: str,
         claim_text: str,
+        article_quote: Optional[str],
         decision: dict[str, Any],
         evidence: list[dict[str, Any]],
         attempts: int,
@@ -598,6 +607,7 @@ class ClaimVerificationOrchestrator:
         return ClaimVerificationResult(
             claim_id=claim_id,
             claim_text=claim_text,
+            article_quote=article_quote,
             verdict=decision["verdict"],
             confidence=None,
             explanation=decision["explanation"],

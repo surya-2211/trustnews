@@ -42,6 +42,26 @@ class GenerateArticleRequest(BaseModel):
     top_k: int = 10
 
 
+class GeneratedArticleSection(BaseModel):
+
+    heading: str
+
+    content: str
+
+
+class GeneratedArticleContent(BaseModel):
+
+    title: str
+
+    introduction: str
+
+    sections: List[GeneratedArticleSection]
+
+    key_points: List[str]
+
+    conclusion: str
+
+
 # =========================================================
 # GENERATED ARTICLE RESPONSE
 # =========================================================
@@ -57,3 +77,5 @@ class GeneratedArticleResponse(BaseModel):
     html_file: str
 
     sources: List[ArticleSource]
+
+    article: GeneratedArticleContent

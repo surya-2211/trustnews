@@ -153,12 +153,13 @@ function App() {
                     results={results}
                 />
 
-                {!loading && results.length > 0 && searchedQuery && (
-                <ArticleGenerator
-                    query={searchedQuery}
-                    results={results}
-                />
-            )}
+                {results.length > 0 && searchedQuery && (
+                    <ArticleGenerator
+                        key={searchedQuery}
+                        query={searchedQuery}
+                        results={results}
+                    />
+                )}
 
 
                 {!loading &&

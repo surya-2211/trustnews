@@ -3,6 +3,10 @@ import unittest
 from unittest.mock import patch
 
 from app.generation.article_template import build_article_html
+from app.generation.cited_article_assembler import (
+    article_to_verification_text,
+    assemble_cited_article,
+)
 from app.verification.claim_extractor import extract_claims
 from app.verification.errors import map_gemini_error
 from app.verification.inquiry_generator import generate_inquiries
@@ -214,6 +218,351 @@ class ClaimVerificationTests(unittest.TestCase):
         self.assertEqual(verification.contradicting_evidence_ids, [2])
         self.assertEqual(len(verification.source_urls), 2)
 
+    def test_cited_article_maps_supported_claim_to_deduplicated_reference(self):
+        source = evidence(
+            chunk_id=12,
+            content="Scientists initiated trials of the system.",
+            url="https://example.test/research",
+        )
+        source["title"] = "Independent trial report"
+        orchestrator, _ = self.build_orchestrator([
+            decision("SUPPORTED", supporting=[0]),
+        ])
+        verification = orchestrator.verify(
+            claims=[{
+                "claim_id": "test-claim",
+                "claim_text": "The research team began testing the model.",
+            }],
+            initial_evidence=[source],
+            db=object(),
+        )
+        article = assemble_cited_article(
+            "research",
+            {
+                "title": "The research team began testing the model.",
+                "introduction": "The research team began testing the model.",
+                "sections": [
+                    {
+                        "heading": "Findings",
+                        "content": (
+                            "The research team began testing the model. "
+                            "More research is planned."
+                        ),
+                    }
+                ],
+                "key_points": [],
+                "conclusion": "",
+            },
+            verification,
+        )
+
+        self.assertIn("[1]", article.title)
+        self.assertIn("[1]", article.summary)
+        self.assertIn("[1]", article.sections[0].paragraphs[0])
+        self.assertEqual(len(article.references), 1)
+        self.assertEqual(article.references[0].citation_id, 1)
+        self.assertEqual(article.references[0].url, source["url"])
+        self.assertNotEqual(
+            source["content"],
+            verification.verification_results[0].claim_text,
+        )
+        self.assertTrue(article.claim_verification[0].mapped_to_article)
+        self.assertEqual(article.claim_verification[0].citation_ids, [1])
+
+    def test_cited_article_uses_verbatim_quote_for_paraphrased_claim(self):
+        source = evidence(
+            chunk_id=21,
+            content="An announcement reports a Monday enrollment.",
+            url="https://example.test/announcement",
+        )
+        orchestrator, _ = self.build_orchestrator([
+            decision("SUPPORTED", supporting=[0]),
+        ])
+        verification = orchestrator.verify(
+            claims=[{
+                "claim_id": "trial-start",
+                "claim_text": "The company began enrolling participants.",
+                "article_quote": (
+                    "The first participant enrolled in the trial on Monday."
+                ),
+            }],
+            initial_evidence=[source],
+            db=object(),
+        )
+        article = assemble_cited_article(
+            "clinical trial",
+            {
+                "title": "Trial enrollment begins",
+                "introduction": "The first participant enrolled in the trial on Monday.",
+                "sections": [{
+                    "heading": "Study",
+                    "content": (
+                        "The first participant enrolled in the trial on Monday. "
+                        "Researchers will monitor the participants."
+                    ),
+                }],
+                "key_points": [],
+                "conclusion": "The trial is ongoing.",
+            },
+            verification,
+        )
+
+        self.assertIn(
+            "The first participant enrolled in the trial on Monday [1].",
+            article.sections[0].paragraphs[0],
+        )
+        self.assertEqual(article.claim_verification[0].claim_text,
+                         "The company began enrolling participants.")
+        self.assertEqual(article.claim_verification[0].article_quote,
+                         "The first participant enrolled in the trial on Monday.")
+        self.assertEqual(article.claim_verification[0].citation_ids, [1])
+        self.assertTrue(article.claim_verification[0].mapped_to_article)
+
+    def test_multiple_claims_reuse_one_deduplicated_source_reference(self):
+        source = evidence(
+            chunk_id=12,
+            content="Two statements are supported by this source.",
+            url="https://example.test/research",
+        )
+        orchestrator, _ = self.build_orchestrator([
+            decision("SUPPORTED", supporting=[0]),
+            decision("SUPPORTED", supporting=[0]),
+        ])
+        verification = orchestrator.verify(
+            claims=[
+                {"claim_id": "claim-a", "claim_text": "The project began."},
+                {"claim_id": "claim-b", "claim_text": "Testing started."},
+            ],
+            initial_evidence=[source],
+            db=object(),
+        )
+        article = assemble_cited_article(
+            "research",
+            {
+                "title": "Research update",
+                "introduction": "",
+                "sections": [{
+                    "heading": "Findings",
+                    "content": (
+                        "The project began. Testing started."
+                    ),
+                }],
+                "key_points": [],
+                "conclusion": "",
+            },
+            verification,
+        )
+
+        self.assertEqual(len(article.references), 1)
+        self.assertEqual(
+            [claim.citation_ids for claim in article.claim_verification],
+            [[1], [1]],
+        )
+        self.assertEqual(
+            article.sections[0].paragraphs[0],
+            "The project began [1]. Testing started [1].",
+        )
+
+    def test_unmatched_claim_does_not_add_unused_reference(self):
+        source = evidence(chunk_id=12)
+        orchestrator, _ = self.build_orchestrator([
+            decision("SUPPORTED", supporting=[0]),
+        ])
+        verification = orchestrator.verify(
+            claims=[{
+                "claim_id": "claim-a",
+                "claim_text": "An unrelated extracted claim.",
+            }],
+            initial_evidence=[source],
+            db=object(),
+        )
+        article = assemble_cited_article(
+            "research",
+            {
+                "title": "Research update",
+                "introduction": "",
+                "sections": [{
+                    "heading": "Findings",
+                    "content": "The article does not contain that statement.",
+                }],
+                "key_points": [],
+                "conclusion": "",
+            },
+            verification,
+        )
+
+        self.assertEqual(article.references, [])
+        self.assertFalse(article.claim_verification[0].mapped_to_article)
+        self.assertEqual(article.claim_verification[0].citation_ids, [])
+
+    def test_conflicting_cited_article_preserves_both_sides(self):
+        supporting = evidence(
+            4,
+            "The trial has started.",
+            "https://example.test/supports",
+        )
+        contradicting = evidence(
+            5,
+            "The trial has not started.",
+            "https://example.test/contradicts",
+        )
+        orchestrator, _ = self.build_orchestrator([
+            decision(
+                "CONFLICTING_EVIDENCE",
+                supporting=[0],
+                contradicting=[1],
+            ),
+        ])
+        verification = orchestrator.verify(
+            claims=[{
+                "claim_id": "trial",
+                "claim_text": "The model is undergoing clinical testing.",
+            }],
+            initial_evidence=[supporting, contradicting],
+            db=object(),
+        )
+        cited_article = assemble_cited_article(
+            "clinical testing",
+            {
+                "title": "Trial update",
+                "introduction": "",
+                "sections": [{
+                    "heading": "Report",
+                    "content": (
+                        "The model is undergoing clinical testing."
+                    ),
+                }],
+                "key_points": [],
+                "conclusion": "",
+            },
+            verification,
+        )
+
+        paragraph = cited_article.sections[0].paragraphs[0]
+        self.assertIn("sources conflict", paragraph)
+        self.assertIn("[1]", paragraph)
+        self.assertIn("[2]", paragraph)
+        self.assertNotIn("..", paragraph)
+        self.assertEqual(len(cited_article.references), 2)
+
+    def test_refuted_claim_is_qualified_and_uses_contradictory_source(self):
+        source = evidence(
+            content="Testing has not started.",
+            url="https://example.test/status",
+        )
+        verification, _, _ = self.verify_one(
+            "REFUTED",
+            initial=[source],
+            contradicting=[0],
+        )
+        cited_article = assemble_cited_article(
+            "testing",
+            {
+                "title": "Testing update",
+                "introduction": "",
+                "sections": [{
+                    "heading": "Report",
+                    "content": (
+                        "The model is undergoing clinical testing."
+                    ),
+                }],
+                "key_points": [],
+                "conclusion": "",
+            },
+            verification,
+        )
+
+        paragraph = cited_article.sections[0].paragraphs[0]
+        self.assertIn("Available evidence contradicts", paragraph)
+        self.assertIn("[1]", paragraph)
+        self.assertNotIn("..", paragraph)
+        self.assertEqual(
+            cited_article.references[0].url,
+            source["url"],
+        )
+
+    def test_insufficient_claim_without_evidence_gets_no_fake_citation(self):
+        verification, _, _ = self.verify_one(
+            "NOT_ENOUGH_EVIDENCE",
+            initial=[],
+            max_retries=0,
+        )
+        cited_article = assemble_cited_article(
+            "testing",
+            {
+                "title": "Testing update",
+                "introduction": "",
+                "sections": [{
+                    "heading": "Report",
+                    "content": (
+                        "The model is undergoing clinical testing."
+                    ),
+                }],
+                "key_points": [],
+                "conclusion": "",
+            },
+            verification,
+        )
+
+        self.assertIn(
+            "could not be verified",
+            cited_article.sections[0].paragraphs[0],
+        )
+        self.assertEqual(cited_article.references, [])
+        self.assertEqual(
+            cited_article.claim_verification[0].citation_ids,
+            [],
+        )
+
+    def test_cited_article_handles_missing_source_metadata(self):
+        source = {
+            "content": "The research team began testing the model.",
+        }
+        orchestrator, _ = self.build_orchestrator([
+            decision("SUPPORTED", supporting=[0]),
+        ])
+        verification = orchestrator.verify(
+            claims=[{
+                "claim_id": "test-claim",
+                "claim_text": "The research team began testing the model.",
+            }],
+            initial_evidence=[source],
+            db=object(),
+        )
+        cited_article = assemble_cited_article(
+            "research",
+            {
+                "title": "Research update",
+                "introduction": "The research team began testing the model.",
+                "sections": [],
+                "key_points": [],
+                "conclusion": "",
+            },
+            verification,
+        )
+
+        self.assertEqual(len(cited_article.references), 1)
+        reference = cited_article.references[0]
+        self.assertEqual(reference.source_title, "")
+        self.assertEqual(reference.publisher, "")
+        self.assertIsNone(reference.publication_date)
+        self.assertEqual(reference.url, "")
+        self.assertIn("[1]", cited_article.summary)
+
+    def test_article_to_verification_text_covers_all_generated_fields(self):
+        text = article_to_verification_text({
+            "title": "Title",
+            "introduction": "Introduction",
+            "sections": [{"heading": "Section", "content": "Body"}],
+            "key_points": ["Point"],
+            "conclusion": "Conclusion",
+        })
+
+        self.assertEqual(
+            text,
+            "Title\n\nIntroduction\n\nSection\n\nBody\n\nPoint\n\nConclusion",
+        )
+
     def test_insufficient_evidence_stops_after_retry_limit(self):
         retrieval = StubRetrieval(responses=[[], []])
         result, judge_calls, _ = self.verify_one(
@@ -357,14 +706,26 @@ class ClaimVerificationTests(unittest.TestCase):
         def fake_llm(_prompt, _schema):
             return {
                 "claims": [
-                    "The test began in October.",
-                    " The test began in October. ",
-                    "The trial enrolled 20 participants.",
+                    {
+                        "claim_text": "Testing began in October.",
+                        "article_quote": "The test began in October.",
+                    },
+                    {
+                        "claim_text": " Testing began in October. ",
+                        "article_quote": " The test began in October. ",
+                    },
+                    {
+                        "claim_text": "The trial enrolled 20 participants.",
+                        "article_quote": "The trial enrolled 20 participants.",
+                    },
                 ]
             }
 
+        article_text = (
+            "The test began in October. The trial enrolled 20 participants."
+        )
         claims = extract_claims(
-            "An article.",
+            article_text,
             generate_json=fake_llm,
         )
         self.assertEqual(
@@ -372,11 +733,13 @@ class ClaimVerificationTests(unittest.TestCase):
             [
                 {
                     "claim_id": "claim_001",
-                    "claim_text": "The test began in October.",
+                    "claim_text": "Testing began in October.",
+                    "article_quote": "The test began in October.",
                 },
                 {
                     "claim_id": "claim_002",
                     "claim_text": "The trial enrolled 20 participants.",
+                    "article_quote": "The trial enrolled 20 participants.",
                 },
             ],
         )
@@ -387,6 +750,18 @@ class ClaimVerificationTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "LLM unavailable"):
             extract_claims("Article.", generate_json=failing_llm)
+
+    def test_claim_extraction_rejects_quote_not_found_in_article(self):
+        def fake_llm(_prompt, _schema):
+            return {
+                "claims": [{
+                    "claim_text": "A June opening ceremony took place.",
+                    "article_quote": "The project opened in May.",
+                }]
+            }
+
+        with self.assertRaisesRegex(RuntimeError, "does not appear"):
+            extract_claims("The project opened in June.", generate_json=fake_llm)
 
     def test_judge_rejects_fabricated_evidence_indexes(self):
         def bad_llm(_prompt, _schema):

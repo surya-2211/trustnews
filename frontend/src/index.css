@@ -899,6 +899,253 @@ a {
 
 }
 
+/* Cited article, editor, and reference list */
+
+.cited-article {
+    max-width: 1000px;
+    margin: 36px auto 72px;
+    padding: 32px;
+    border: 1px solid #e1e5e9;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 12px 32px rgba(20, 32, 48, 0.06);
+}
+
+.cited-article-toolbar,
+.cited-article-actions,
+.article-editor-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.cited-article-toolbar {
+    padding-bottom: 20px;
+    border-bottom: 1px solid #e6e8eb;
+}
+
+.cited-article-toolbar p {
+    margin: 6px 0 0;
+    color: #68717c;
+    font-size: 13px;
+}
+
+.article-action-button {
+    min-height: 40px;
+    padding: 0 15px;
+    border: 1px solid #cbd1d8;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #1f2937;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.article-action-button:hover:not(:disabled) {
+    background: #f3f5f7;
+}
+
+.article-action-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.article-action-primary {
+    border-color: #111827;
+    background: #111827;
+    color: #ffffff;
+}
+
+.article-action-primary:hover:not(:disabled) {
+    background: #293548;
+}
+
+.article-edit-notice,
+.article-editor-error {
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.article-edit-notice {
+    background: #fff7e6;
+    color: #854d0e;
+}
+
+.article-editor-error {
+    background: #fff0f0;
+    color: #a11b1b;
+}
+
+.cited-article-content {
+    max-width: 760px;
+    margin: 36px auto;
+}
+
+.cited-article-content h1 {
+    margin: 0 0 18px;
+    color: #111827;
+    font-size: clamp(30px, 4vw, 46px);
+    letter-spacing: -0.035em;
+    line-height: 1.12;
+}
+
+.cited-article-summary {
+    margin: 0 0 30px;
+    color: #596575;
+    font-size: 18px;
+    line-height: 1.7;
+}
+
+.cited-article-section h2,
+.article-references h2,
+.claim-verification-summary h2 {
+    margin: 28px 0 12px;
+    color: #17202a;
+    font-size: 21px;
+}
+
+.cited-article-section p {
+    margin: 0 0 18px;
+    color: #303945;
+    font-size: 16px;
+    line-height: 1.85;
+    overflow-wrap: anywhere;
+}
+
+.inline-citation {
+    padding: 0 2px;
+    color: #145da0;
+    font-size: 0.82em;
+    font-weight: 700;
+    vertical-align: super;
+}
+
+.claim-verification-summary {
+    max-width: 760px;
+    margin: 42px auto;
+    padding-top: 20px;
+    border-top: 1px solid #e6e8eb;
+}
+
+.claim-verification-item {
+    padding: 13px 0;
+    border-bottom: 1px solid #edf0f2;
+}
+
+.claim-verification-item strong {
+    color: #293548;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+}
+
+.claim-verification-item p {
+    margin: 6px 0;
+    line-height: 1.6;
+}
+
+.claim-verification-item small {
+    color: #854d0e;
+    line-height: 1.5;
+}
+
+.article-references {
+    max-width: 760px;
+    margin: 42px auto 0;
+    padding-top: 18px;
+    border-top: 1px solid #e6e8eb;
+}
+
+.article-references ol {
+    padding-left: 24px;
+}
+
+.article-references li {
+    margin: 0 0 18px;
+    padding-left: 4px;
+    scroll-margin-top: 18px;
+}
+
+.article-references li strong,
+.article-references li span,
+.article-references li a {
+    display: block;
+    margin: 0 0 4px;
+    overflow-wrap: anywhere;
+}
+
+.article-references li span {
+    color: #68717c;
+    font-size: 13px;
+}
+
+.article-references li a {
+    color: #145da0;
+    font-size: 13px;
+}
+
+.article-editor {
+    display: grid;
+    gap: 18px;
+    max-width: 760px;
+    margin: 28px auto;
+}
+
+.article-editor label {
+    display: grid;
+    gap: 8px;
+    color: #263241;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.article-editor input,
+.article-editor textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd1d8;
+    border-radius: 8px;
+    color: #17202a;
+    font: inherit;
+    font-weight: 400;
+    line-height: 1.65;
+    resize: vertical;
+}
+
+.article-editor-actions {
+    justify-content: flex-end;
+}
+
+@media (max-width: 760px) {
+    .cited-article {
+        margin: 24px 12px 48px;
+        padding: 20px 16px;
+    }
+
+    .cited-article-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .cited-article-actions {
+        width: 100%;
+    }
+
+    .cited-article-actions button {
+        flex: 1;
+    }
+
+    .cited-article-summary {
+        font-size: 16px;
+    }
+
+    .cited-article-section p {
+        font-size: 15px;
+    }
+}
+
 /* =========================================
    ARTICLE GENERATOR
 ========================================= */
@@ -1103,6 +1350,191 @@ a {
     font-size: 13px;
 }
 
+.generated-article-view {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 8px 28px 32px;
+}
+
+.generated-article-view > header {
+    padding-bottom: 20px;
+    border-bottom: 1px solid #e6e8eb;
+}
+
+.generated-article-view h1 {
+    margin: 8px 0 12px;
+    color: #111827;
+    font-size: clamp(30px, 4vw, 44px);
+    line-height: 1.15;
+}
+
+.generated-article-view h2,
+.article-workflow-panel h2,
+.cited-article-next-step h2 {
+    margin: 28px 0 10px;
+    color: #17202a;
+    font-size: 21px;
+}
+
+.generated-article-view > p,
+.generated-article-view section > p {
+    color: #303945;
+    font-size: 16px;
+    line-height: 1.8;
+}
+
+.generated-article-introduction {
+    margin: 24px 0;
+    color: #596575 !important;
+    font-size: 18px !important;
+}
+
+.generated-article-view li {
+    margin-bottom: 8px;
+    line-height: 1.65;
+}
+
+.classic-article-link {
+    color: #145da0;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.article-workflow-panel {
+    margin: 30px 0;
+    padding: 20px;
+    border: 1px solid #e1e5e9;
+    border-radius: 12px;
+    background: #fbfcfd;
+}
+
+.article-workflow-panel h2 {
+    margin-top: 0;
+}
+
+.article-workflow-panel > p,
+.cited-article-next-step p {
+    color: #596575;
+    line-height: 1.6;
+}
+
+.workflow-summary {
+    font-weight: 650;
+}
+
+.workflow-claim {
+    padding: 17px 0;
+    border-top: 1px solid #e6e8eb;
+}
+
+.workflow-claim > strong {
+    color: #293548;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+}
+
+.workflow-claim > p {
+    line-height: 1.6;
+}
+
+.workflow-disclaimer {
+    color: #854d0e;
+    font-size: 12px;
+}
+
+.workflow-evidence-list {
+    padding-left: 22px;
+}
+
+.workflow-evidence-list li {
+    margin: 12px 0;
+    line-height: 1.6;
+}
+
+.workflow-evidence-list a,
+.workflow-evidence-list span {
+    display: block;
+    margin: 4px 0;
+    color: #145da0;
+    overflow-wrap: anywhere;
+}
+
+.verification-step-list {
+    margin-top: 14px;
+    border: 1px solid #e1e5e9;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.verification-step-list > summary,
+.verification-step-list li details > summary {
+    padding: 10px 12px;
+    color: #374151;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.verification-step-list ol {
+    margin: 0;
+    padding: 0 16px 14px 36px;
+}
+
+.verification-step-list li {
+    padding: 10px 0;
+    line-height: 1.5;
+}
+
+.verification-step-list li > p {
+    margin: 5px 0;
+    color: #596575;
+}
+
+.verification-step-list li details {
+    margin-top: 6px;
+    border: 1px solid #edf0f2;
+    border-radius: 6px;
+}
+
+.verification-step-list pre {
+    max-height: 260px;
+    margin: 0;
+    padding: 10px;
+    overflow: auto;
+    background: #f7f8fa;
+    font-size: 11px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.cited-article-next-step {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 30px 28px;
+    padding: 20px;
+    border: 1px solid #d8e2ec;
+    border-radius: 12px;
+    background: #f5f9fc;
+}
+
+.cited-article-next-step h2 {
+    margin: 0;
+}
+
+.cited-article-next-step p {
+    margin: 6px 0 0;
+}
+
+.workflow-error {
+    margin: 12px 28px;
+    color: #b91c1c;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
 
 .error-icon {
     width: 20px;
@@ -1238,6 +1670,15 @@ a {
 
     .generate-article-button {
         width: 100%;
+    }
+
+    .generated-article-view {
+        padding: 8px 18px 24px;
+    }
+
+    .cited-article-next-step {
+        margin: 22px 18px;
+        align-items: flex-start;
     }
 
 

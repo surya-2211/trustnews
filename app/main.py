@@ -13,6 +13,11 @@ from app.schemas.article import (
     GenerateArticleRequest,
     GeneratedArticleResponse
 )
+from app.schemas.assemble_cited_article_request import (
+    AssembleCitedArticleRequest,
+)
+from app.schemas.cited_article import CitedArticleResponse
+from app.schemas.cited_article_request import GenerateCitedArticleRequest
 
 from app.generation.article_generator import (
     GEMINI_MODEL,
@@ -21,6 +26,10 @@ from app.generation.article_generator import (
 
 from app.generation.article_template import (
     build_article_html
+)
+from app.generation.cited_article_assembler import (
+    article_to_verification_text,
+    assemble_cited_article,
 )
 
 from app.generation.html_exporter import (
@@ -229,7 +238,9 @@ def generate_article_endpoint(
             "html_file":
                 f"/generated_articles/{filename}",
 
-            "sources": evidence
+            "sources": evidence,
+
+            "article": article,
         }
 
 
@@ -283,6 +294,96 @@ def retrieve(
             status_code=500,
             detail=str(exc)
         )
+
+
+@app.post(
+    "/generate-cited-article",
+    response_model=CitedArticleResponse,
+)
+def generate_cited_article_endpoint(
+    request: GenerateCitedArticleRequest,
+    db: Session = Depends(get_db),
+):
+    try:
+        retrieval_result = retrieval_pipeline.run(
+            db=db,
+            query=request.query,
+            top_k=request.top_k,
+        )
+        evidence = retrieval_result.get("results", [])
+        if not evidence:
+            raise HTTPException(
+                status_code=404,
+                detail="No relevant evidence was found for this query.",
+            )
+
+        article = generate_article(
+            query=request.query,
+            results=evidence,
+            context=retrieval_result.get("context", ""),
+        )
+        claims = extract_claims(article_to_verification_text(article))
+        verification = ClaimVerificationOrchestrator(
+            retrieval_pipeline=retrieval_pipeline,
+            top_k=request.top_k,
+        ).verify(
+            claims=claims,
+            initial_evidence=evidence,
+            db=db,
+        )
+        return assemble_cited_article(
+            query=request.query,
+            article=article,
+            verification=verification,
+        )
+    except HTTPException:
+        raise
+    except GeminiAPIError as exc:
+        logger.warning(
+            "Gemini cited article API error: status=%s model=%s",
+            exc.code,
+            GEMINI_MODEL,
+        )
+        raise map_gemini_error(exc, GEMINI_MODEL) from exc
+    except RuntimeError as exc:
+        logger.exception("Cited article generation failed.")
+        raise HTTPException(
+            status_code=502,
+            detail=f"Cited article generation could not complete: {exc}",
+        ) from exc
+    except Exception as exc:
+        logger.exception("Unexpected cited article generation failure.")
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Cited article generation failed unexpectedly. Check the "
+                "backend log for details."
+            ),
+        ) from exc
+
+
+@app.post(
+    "/assemble-cited-article",
+    response_model=CitedArticleResponse,
+)
+def assemble_cited_article_endpoint(
+    request: AssembleCitedArticleRequest,
+):
+    try:
+        return assemble_cited_article(
+            query=request.query,
+            article=request.article.model_dump(),
+            verification=request.verification,
+        )
+    except Exception as exc:
+        logger.exception("Cited article assembly failed.")
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Cited article assembly failed unexpectedly. Check the "
+                "backend log for details."
+            ),
+        ) from exc
 
 
 @app.post(

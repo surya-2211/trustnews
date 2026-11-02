@@ -14,6 +14,7 @@ class VerificationRequest(BaseModel):
 class ExtractedClaim(BaseModel):
     claim_id: str
     claim_text: str
+    article_quote: Optional[str] = None
 
 
 class EvidenceReference(BaseModel):
@@ -43,6 +44,7 @@ class VerificationStep(BaseModel):
 class ClaimVerificationResult(BaseModel):
     claim_id: str
     claim_text: str
+    article_quote: Optional[str] = None
     verdict: str
     confidence: Optional[float] = None
     explanation: str
